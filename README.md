@@ -1,6 +1,7 @@
 # SSE — Space Syntax Engine
 
 [![Release](https://img.shields.io/badge/Release-v1.2.0-121417?style=flat-square)](https://github.com/napattan/sse-space-syntax/releases/tag/v1.2.0)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24802061.svg)](https://doi.org/10.5281/zenodo.24802061)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B_%E2%80%A2_Numba_JIT-2563eb?style=flat-square)](https://www.python.org/downloads/)
 [![Rust 1.75+](https://img.shields.io/badge/Rust-1.75%2B_%E2%80%A2_CSR_Core-ea580c?style=flat-square)](https://www.rust-lang.org/)
 [![Standalone](https://img.shields.io/badge/Standalone-GitHub_Releases-0d9488?style=flat-square)](https://github.com/napattan/sse-space-syntax/releases/latest)
@@ -279,6 +280,7 @@ sse-space-syntax/
 - **Gil, J., Varoudis, T., Karimi, K., & Penn, A. (2015)**. The Space Syntax Toolkit: Integrating depthmapX concepts and workflows into QGIS. *Proceedings of the 10th International Space Syntax Symposium*, UCL, London, 148:1–148:12.
 
 ### Citation & License
+- **Zenodo DOI**: Concept DOI (all versions) [`10.5281/zenodo.24802061`](https://doi.org/10.5281/zenodo.24802061) · `v1.2.0` Version DOI [`10.5281/zenodo.24802062`](https://doi.org/10.5281/zenodo.24802062) — machine-readable BibTeX/CFF in [`CITATION.cff`](CITATION.cff).
 - **Deep Technical Study**: See [`docs/RESEARCH_SPACE_SYNTAX_ENGINE.md`](docs/RESEARCH_SPACE_SYNTAX_ENGINE.md) for full derivations and the 4-Axis Forensic Audit Matrix.
-- **Author**: Napat (Tan) Phasundhiae ([`napattan/sse-space-syntax`](https://github.com/napattan/sse-space-syntax) · [`@iscvlab`](https://github.com/iscvlab))
+- **Author**: Napat Phasundhiae ([ORCID: `0009-0006-4143-3162`](https://orcid.org/0009-0006-4143-3162) · [`napattan/sse-space-syntax`](https://github.com/napattan/sse-space-syntax) · [`@iscvlab`](https://github.com/iscvlab))
 - **License**: Released under the [MIT License](LICENSE).

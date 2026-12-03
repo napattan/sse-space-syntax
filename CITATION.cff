@@ -4,6 +4,14 @@ title: "SSE — Space Syntax Engine"
 type: software
 version: "1.2.0"
 date-released: "2026-12-04"
+doi: "10.5281/zenodo.24802061"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24802061"
+    description: "Zenodo Concept DOI (all versions of SSE — Space Syntax Engine)"
+  - type: doi
+    value: "10.5281/zenodo.24802062"
+    description: "Zenodo Version DOI for v1.2.0"
 license: MIT
 repository-code: "https://github.com/napattan/sse-space-syntax"
 url: "https://github.com/napattan/sse-space-syntax"
