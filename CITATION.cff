@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use SSE — Space Syntax Engine in academic research or software, please cite it using the metadata below."
+title: "SSE — Space Syntax Engine"
+type: software
+version: "1.2.0"
+date-released: "2026-12-04"
+license: MIT
+repository-code: "https://github.com/napattan/sse-space-syntax"
+url: "https://github.com/napattan/sse-space-syntax"
+abstract: "High-performance Compressed Sparse Row (CSR) computational graph and spatial visibility engine in Native Rust and Python/Numba for Angular Segment Analysis (Tulip-1024), Topological Axial Analysis, Natural Roads, Visibility Graph Analysis (VGA), 2D Isovists, and Gibson Visual Agents with exact UCL depthmapX v0.8.0 mathematical parity."
+keywords:
+  - space-syntax
+  - urban-morphology
+  - angular-segment-analysis
+  - visibility-graph-analysis
+  - network-centrality
+  - qgis
+  - rust
+  - depthmapx
+authors:
+  - family-names: Phasundhiae
+    given-names: "Napat"
+    email: "tanfasantia@gmail.com"
+    orcid: "https://orcid.org/0009-0006-4143-3162"
+    affiliation: "Kasetsart University / ISCV Research Lab"

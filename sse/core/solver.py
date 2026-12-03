@@ -8,6 +8,7 @@ Applies Hillier Logarithmic Normalization for NACH and NAIN.
 import math
 import time
 import heapq
+import warnings
 from typing import List, Dict, Optional, Tuple
 from collections import defaultdict
 import networkx as nx
@@ -16,7 +17,7 @@ import networkx as nx
 def solve_brandes_metric(
     G: nx.Graph,
     radius_m: float = 800.0,
-    max_sources: int = 1500,
+    max_sources: int = 0,
     stride: int = 1
 ) -> Tuple[Dict[int, float], Dict[int, float]]:
     """
@@ -24,16 +25,30 @@ def solve_brandes_metric(
     using Brandes (2001) algorithm with distance cutoff.
     O(V_r log V_r + E_r) per source node without path array allocation.
     """
+    warnings.warn(
+        "sse.core.solver.solve_brandes_metric is deprecated; use "
+        "sse.core.solvers_segment.solve_angular_segment_analysis with CSRDualGraph.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     N = G.number_of_nodes()
     all_nodes = list(G.nodes())
+    safe_stride = max(1, int(stride))
 
-    if N <= max_sources:
-        sources = all_nodes[::stride]
-        scale_mult = float(stride)
+    if max_sources <= 0 or N <= max_sources:
+        sources = all_nodes[::safe_stride]
+        scale_mult = float(N) / float(len(sources)) if 0 < len(sources) < N else 1.0
     else:
         step = max(1, N // max_sources)
         sources = all_nodes[::step]
-        scale_mult = float(step)
+        scale_mult = float(N) / float(len(sources))
+        if 0 < len(sources) < N:
+            warnings.warn(
+                f"Approximate strided sampling active ({len(sources):,}/{N:,} sources; "
+                f"max_sources={max_sources}). Pass max_sources=0 for exact all-pairs.",
+                UserWarning,
+                stacklevel=2,
+            )
 
     choice_raw = defaultdict(float)
     closeness_raw = defaultdict(float)
@@ -100,13 +115,19 @@ def solve_space_syntax_metrics(
     G: nx.Graph,
     metric_radii: Optional[List[float]] = None,
     include_global: bool = True,
-    max_sources_per_radius: int = 1500,
+    max_sources_per_radius: int = 0,
     global_k: int = 500
 ) -> Dict[str, Dict[int, float]]:
     """
     High-Performance Metric Space Syntax Solver.
     Solves Choice, Integration, NACH, and NAIN across specified radii.
     """
+    warnings.warn(
+        "sse.core.solver.solve_space_syntax_metrics is deprecated; use "
+        "sse.core.solvers_segment.solve_angular_segment_analysis with CSRDualGraph.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     if metric_radii is None:
         metric_radii = [800.0, 2000.0]
 

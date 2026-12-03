@@ -1,17 +1,17 @@
 # SSE — Space Syntax Engine
 
-[![Release](https://img.shields.io/badge/Release-v1.1.1-121417?style=flat-square)](https://github.com/napattan/sse-space-syntax/releases/tag/v1.1.1)
+[![Release](https://img.shields.io/badge/Release-v1.2.0-121417?style=flat-square)](https://github.com/napattan/sse-space-syntax/releases/tag/v1.2.0)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B_%E2%80%A2_Numba_JIT-2563eb?style=flat-square)](https://www.python.org/downloads/)
 [![Rust 1.75+](https://img.shields.io/badge/Rust-1.75%2B_%E2%80%A2_CSR_Core-ea580c?style=flat-square)](https://www.rust-lang.org/)
-[![Standalone](https://img.shields.io/badge/Standalone-Windows_.exe_Suite-0d9488?style=flat-square)](standalone/)
+[![Standalone](https://img.shields.io/badge/Standalone-GitHub_Releases-0d9488?style=flat-square)](https://github.com/napattan/sse-space-syntax/releases/latest)
 [![QGIS 3.22-4.x Qt6 Ready](https://img.shields.io/badge/QGIS-3.22--4.x_Qt6_Ready-16a34a?style=flat-square)](https://plugins.qgis.org/plugins/sse/)
 [![Lab](https://img.shields.io/badge/Lab-ISCV_%7C_Isocurve_Research_Lab_%28%40iscvlab%29-121417?style=flat-square&logo=github&logoColor=white)](https://github.com/iscvlab)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4f46e5?style=flat-square)](LICENSE)
 
 **SSE — Space Syntax Engine** is an open-source computational graph and spatial visibility engine (**Vectorized Python / Numba JIT / Shapely 2.0 + Native Rust CSR Core**) for urban street network and architectural layout analysis. Engineered as a modern, scriptable replacement for legacy single-threaded C++ `UCL depthmapX v0.8.0`, SSE achieves **100% mathematical parity (`R² = 1.0000`)** at **35×–58× faster multi-core speed** across three modular layers:
-1. **Modern Computational Scripts & Core Library ([`sse/`](sse/) & [`src/`](src/))**: Composable Python modules (`sse.core.*`), CLI commands (`sse clean`, `sse solve`), and native Rust Compressed Sparse Row (`CSR`) solvers for programmatic research pipelines.
-2. **Standalone Desktop Workstation & Batch CLI ([`standalone/`](standalone/))**: Zero-dependency native Windows executables ([`sse-desktop.exe`](standalone/sse-desktop.exe), [`sse-cli.exe`](standalone/sse-cli.exe), [`sse-mcp.exe`](standalone/sse-mcp.exe)) covering both citywide street networks and architectural visibility (`VGA`, `2D Isovists`, `60 FPS Visual Agents`).
-3. **QGIS 3.22–4.x (`Qt6 Ready`) Processing Plugin ([`sse/plugins/qgis_plugin/`](sse/plugins/qgis_plugin/))**: Integrated 5-algorithm street network toolbox ([`standalone/sse_v1.1.1.zip`](standalone/sse_v1.1.1.zip)) with automated symbology and interactive `Intelligibility / Synergy R²` scatter plots.
+1. **Modern Computational Scripts & Core Library ([`sse/`](sse/) & [`src/`](src/))**: Composable Python modules (`sse.core.*`), auto-UTM CLI commands (`sse clean`, `sse solve`), and native Rust Compressed Sparse Row (`CSR`) solvers (`max_sources = 0` exact all-pairs default) for programmatic research pipelines.
+2. **Standalone Desktop Workstation & Batch CLI ([GitHub Releases](https://github.com/napattan/sse-space-syntax/releases/latest) · [`standalone/README.md`](standalone/README.md))**: Zero-dependency native Windows executables (`sse-desktop.exe`, `sse-cli.exe`, `sse-mcp.exe`) covering both citywide street networks and architectural visibility (`VGA`, `2D Isovists`, `60 FPS Visual Agents`).
+3. **QGIS 3.22–4.x (`Qt6 Ready`) Processing Plugin ([`sse/plugins/qgis_plugin/`](sse/plugins/qgis_plugin/))**: Integrated 5-algorithm street network toolbox (`sse_v1.2.0.zip` on [GitHub Releases](https://github.com/napattan/sse-space-syntax/releases/latest) & QGIS Plugin Repository) with automated symbology and interactive `Intelligibility / Synergy R²` scatter plots.
 
 ---
 
@@ -29,7 +29,7 @@
 | **1. Mathematical Parity vs. `UCL depthmapX v0.8.0` ↑** | **SSE (`Python/Numba Scripts` & `Rust CSR`)**<br>Undirected Graph Approximation | `████████████████████` **`100.0% Exact (R² = 1.0000)`**<br>`███████████████████░` `99.6% (R² = 0.9962)` | **`max\|Δ\| = 0.0000`** (`Barnsbury` `N = 178` & `On Nut` `N = 30,493`)<br>Eliminates junction-bounce artifacts on acute turns |
 | **2. Multi-Radius Segment ASA Latency (`N = 30,493`) ↓**<br>*(Lower = Better)* | **SSE (`Rust CSR Core` / `Standalone .exe`)**<br>**SSE (`Python/Numba Scripts` & `QGIS`)**<br>UCL depthmapX v0.8.0 C++ Baseline | `█░░░░░░░░░░░░░░░░░░░` **`15.98 s`**<br>`█░░░░░░░░░░░░░░░░░░░` **`21.08 s (1.86 s Fast)`**<br>`████████████████████` `870.00 s (14.5 min)` | **`54.4× Faster`** (`R800, R1200, R2000, Rn`)<br>**`41.3× Faster`** (`467×` in bounded local-radius mode)<br>`870,000 ms` Single-Threaded GUI Loop |
 | **3. Urban Axial & Floorplan VGA Latency ↓**<br>*(Lower = Better)* | **SSE (`Rust CSR Core` Axial / VGA)**<br>**SSE (`Python/Numba Scripts` Axial)**<br>UCL depthmapX v0.8.0 C++ Baseline | `█░░░░░░░░░░░░░░░░░░░` **`1.39 s Axial · 134 ms VGA`**<br>`█░░░░░░░░░░░░░░░░░░░` **`1.82 s Axial`**<br>`████████████████████` `48.50 s Axial · 4,800 ms VGA` | **`34.9×–35.8× Faster`** (`30,493` axial lines & `2,101` VGA cells)<br>**`26.6× Faster`** across `16` Hillier & Hanson axial metrics<br>`48,500 ms` Axial / `4,800 ms` VGA Baseline |
-| **4. Metropolis Capacity (`Bangkok`, `N = 166,514`) ↑** | **SSE (`Rust CSR` & `Python/Numba`)**<br>UCL depthmapX v0.8.0 C++ Baseline | `████████████████████` **`100.0% Solved (16.69 s)`**<br>`░░░░░░░░░░░░░░░░░░░░` `0.0% (DNF / Freeze)` | **`< 16 MB` CSR RAM** (`16.69 s` Rust · `21.62 s` Python, `R² = 1.0000`)<br>`> 13.8B` `O(N²)` pairs (Application freeze) |
+| **4. Metropolis Capacity (`Bangkok`, `N = 166,514`) ↑** | **SSE (`Python/Numba` & `Rust CSR`, Exact All-Pairs `R2000m`)**<br>UCL depthmapX v0.8.0 C++ Baseline | `████████████████████` **`100.0% Exact (7.30 s Py · 13.48 s Rust)`**<br>`░░░░░░░░░░░░░░░░░░░░` `0.0% (DNF / Freeze)` | **`max\|Δ\| = 0.000050`** (`R² = 0.99999994`, `< 16 MB` CSR RAM)<br>`> 13.8B` `O(N²)` pairs (Application freeze) |
 
 ---
 
@@ -47,7 +47,7 @@
 | :---: |
 | ![On Nut Axial Parity](docs/benchmarks/comparison_03_vga_isovists_onnut_gallery.png) |
 
-| **4. `Bangkok Metropolis` Citywide Arterials (`Tulip-1024` CSR · `N = 166,514` · `R² = 1.000000` · `< 16 MB` RAM)** |
+| **4. `Bangkok Metropolis` Citywide Arterials (`Tulip-1024` Exact All-Pairs `R2000m` · `N = 166,514` · `R² = 0.99999994` · `max\|Δ\| = 0.000050`)** |
 | :---: |
 | ![Bangkok Citywide Arterials Parity](docs/benchmarks/comparison_04_benchmark_summary_and_agents.png) |
 
@@ -62,8 +62,10 @@
 | **1. UCL Barnsbury Segment ASA (`Tulip-1024`)** | `178` segs (`R400 + Rn`) | `48.00 ms` | **`0.85 ms`** | **`0.83 ms`** | **`56.5×` / `57.8×`** | **`R² = 1.000000`** (`0.0000`) |
 | **2. Bangkok On Nut Multi-Radius ASA (`Tulip-1024`)** | `30,493` segs (`R800..Rn`) | `870.00 s` | **`21.08 s`** (`1.86 s` Fast) | **`15.98 s`** | **`41.3×` / `54.4×`** | **`R² = 1.000000`** (`0.0000`) |
 | **3. Bangkok On Nut Topological Axial (`16` Metrics)** | `30,493` lines (`Rn, R3, R5`) | `48.50 s` | **`1.82 s`** | **`1.39 s`** | **`26.6×` / `34.9×`** | **`R² = 1.000000`** (`0.0000`) |
-| **4. Bangkok Metropolis Citywide Arterials (`CSR`)** | `166,514` segs (`R800..Rn`) | `DNF / Freeze` | **`21.62 s`** (`6.12 s` R2k) | **`16.69 s`** (`4.49 s` R2k) | **`1.29×` (`Rust/Py`)** | **`R² = 1.000000`** (`< 16 MB`) |
+| **4. Bangkok Metropolis Citywide Arterials (`Exact CSR`)** | `166,514` segs (`R2000m`, exact all-pairs) | `DNF / Freeze` | **`7.30 s`** *(Numba JIT)* | **`13.48 s`** *(Dual Unw+Wgt)* | **`1.85×` (`Py/Rust*`)** | **`R² = 0.99999994`** (`max\|Δ\| = 0.000050`) |
 | **5. Architectural Spatial Visibility (`VGA + Isovists + Agents`)** | `2,101` cells (`1.04M` edges) | `4,800.0 ms` | **`574.0 ms`** *(Python Core)* | **`134.14 ms`** | **`35.8×` (`Rust CSR`)** | **`R² = 1.000000`** (`0.0001`) |
+
+*\*Row 4 note: Both engines ran 100% exact all-pairs (`max_sources = 0`, `N = 166,514`, `R2000m`, `Tulip-1024`, segment-length weighted) independently on `bangkok_citywide_arterials_utm47n.mif`. Python/Numba (`7.30 s` post-JIT warmup) solves a single weighted pass, whereas Rust `sse-cli` (`13.48 s`) simultaneously computes both unweighted and weighted `depthmapX` accumulators (`21` output columns). Independent CSV parity: `R² = 0.99999994`, `r = 0.99999997`, `max|Δ| = 0.000050` (half-ULP of 4-decimal rounding).*
 
 ---
 
@@ -73,10 +75,10 @@ SSE is organized into three progressive execution tiers—starting from **Modern
 
 1. **Modern Computational Scripts & Core Engine ([`sse/core/`](sse/core/), [`sse/cli.py`](sse/cli.py) & [`src/lib.rs`](src/lib.rs))**:
    - Pure, scriptable Python & Numba JIT modules (`cleaner.py`, `graph.py`, `solvers_segment.py`, `solvers_axial.py`, `solvers_natural_roads.py`, `solvers_vga.py`, `solvers_agents.py`, `osm_downloader.py`) paired with the native Rust CSR library (`src/lib.rs`) and GeoJSON/GeoPackage/DXF/MIF I/O handlers (`sse/io_handlers/`).
-2. **Standalone Native Rust Workstation & Batch CLI ([`standalone/`](standalone/))**:
-   - Zero-dependency desktop workstation GUI ([`standalone/sse-desktop.exe`](standalone/sse-desktop.exe)), headless batch & benchmark runner ([`standalone/sse-cli.exe`](standalone/sse-cli.exe)), and 9-tool JSON-RPC `2.0` MCP server ([`standalone/sse-mcp.exe`](standalone/sse-mcp.exe)).
+2. **Standalone Native Rust Workstation & Batch CLI ([GitHub Releases](https://github.com/napattan/sse-space-syntax/releases/latest))**:
+   - Zero-dependency desktop workstation GUI (`sse-desktop.exe`), headless batch & benchmark runner (`sse-cli.exe`), and 9-tool JSON-RPC `2.0` MCP server (`sse-mcp.exe`) — see [`standalone/README.md`](standalone/README.md).
 3. **Host GIS & CAD Integrations ([`sse/plugins/`](sse/plugins/))**:
-   - **QGIS 3.22–4.x (`Qt5`/`Qt6 Ready`) Street Network Plugin** ([`standalone/sse_v1.1.1.zip`](standalone/sse_v1.1.1.zip)) focusing on the 5 street-network algorithms (`sse:*`), plus the **Grasshopper RhinoCommon C#** `Parallel.For` solver component.
+   - **QGIS 3.22–4.x (`Qt5`/`Qt6 Ready`) Street Network Plugin** (`sse_v1.2.0.zip` via [GitHub Releases](https://github.com/napattan/sse-space-syntax/releases/latest) or QGIS Plugin Repository) focusing on the 5 street-network algorithms (`sse:*`), plus the **Grasshopper RhinoCommon C#** `Parallel.For` solver component.
 
 | Computational Module | Core Script (`sse.core.*` / `src/lib.rs`) | Standalone & Host Availability | Primary Outputs |
 | :--- | :--- | :--- | :--- |
@@ -98,7 +100,7 @@ flowchart LR
 
         subgraph Platforms ["Execution Interfaces (Scripts -> Standalone -> GIS/CAD)"]
             P0["1. Modern Python Scripts + CLI: sse.core / sse clean / sse solve (Active)"]
-            P1["2. Standalone Rust Workstation + CLI: standalone/sse-desktop.exe & sse-cli.exe (Active)"]
+            P1["2. Standalone Rust Workstation + CLI: sse-desktop & sse-cli (GitHub Releases)"]
             P2["3. QGIS 3.22-4.x Processing Toolbox: 5 Street Network Algos (Active)"]
             P3["4. Grasshopper C# Parallel.For Component (Active)"]
         end
@@ -186,25 +188,18 @@ cleaned_lines, report = clean_network_adaptive_watertight(raw_lines, mode="auto"
 asa_results = solve_angular_segment_analysis(cleaned_lines, radii=[400, 800, 1200, 2000, "n"], tulip_bins=1024)
 ```
 
-### B. Standalone Rust Workstation & Batch CLI ([`standalone/`](standalone/))
-Pre-compiled Windows executables live directly in the **[`standalone/`](standalone/)** folder of this repository (or on **[GitHub Releases (`v1.1.1`)](https://github.com/napattan/sse-space-syntax/releases/tag/v1.1.1)**):
-
-```powershell
-# Run directly from standalone/ (zero dependencies required)
-.\standalone\sse-desktop.exe
-.\standalone\sse-cli.exe benchmark
-```
-
-Or compile the native Rust workspace from source with Cargo:
+### B. Standalone Rust Workstation & Batch CLI ([GitHub Releases](https://github.com/napattan/sse-space-syntax/releases/latest))
+Pre-compiled Windows executables (`sse-desktop.exe`, `sse-cli.exe`, `sse-mcp.exe`) are distributed via **[GitHub Releases (`v1.2.0`)](https://github.com/napattan/sse-space-syntax/releases/latest)** (see [`standalone/README.md`](standalone/README.md)), or compile the native Rust workspace from source with Cargo:
 
 ```bash
+cargo build --release --workspace
 cargo run --release --bin sse-desktop
 cargo run --release --bin sse-cli -- benchmark
 ```
 
 ### C. QGIS 3.22–4.x (`Qt6 Ready`) Street Network Plugin
-1. Download **[`standalone/sse_v1.1.1.zip`](standalone/sse_v1.1.1.zip)** (or install from the [QGIS Plugin Repository](https://plugins.qgis.org/plugins/sse/)).
-2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**, select `sse_v1.1.1.zip`, and click **Install Plugin**.
+1. Download **`sse_v1.2.0.zip`** from **[GitHub Releases](https://github.com/napattan/sse-space-syntax/releases/latest)** (or install directly from the [QGIS Plugin Repository](https://plugins.qgis.org/plugins/sse/)).
+2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**, select `sse_v1.2.0.zip`, and click **Install Plugin**.
 3. Access the toolbar buttons (**5-Step Network Cleaner**, **Intelligibility/Synergy Scatter Plot**) and all 5 street network algorithms under **Processing Toolbox → SSE — Space Syntax Engine**.
 
 ---
@@ -237,21 +232,20 @@ sse-space-syntax/
 │       ├── sse_desktop.rs        # Pure-Rust egui/eframe standalone workstation GUI
 │       ├── sse_cli.rs            # Headless CLI & 9-suite benchmark self-test runner
 │       └── sse_mcp.rs            # 9-tool JSON-RPC 2.0 stdio MCP server + 127.0.0.1:9884 GUI bridge
-├── standalone/                   # 3. Pre-compiled Windows Executables & QGIS Plugin Archive
-│   ├── sse-desktop.exe           # Standalone Rust Workstation GUI (9.41 MB)
-│   ├── sse-cli.exe               # Headless CLI & 9-suite benchmark runner (1.81 MB)
-│   ├── sse-mcp.exe               # 9-tool JSON-RPC 2.0 stdio MCP server (4.22 MB)
-│   ├── sse_v1.1.1.zip            # Official QGIS 3.22-4.x (Qt6 Ready) plugin archive
-│   └── README.md                 # Standalone binaries quick reference
+├── standalone/                   # 3. Release Asset Documentation (Binaries hosted on GitHub Releases)
+│   └── README.md                 # Standalone binaries & build-from-source reference
 ├── scripts/                      # Benchmark & figure generation scripts
 ├── examples/                     # UCL Barnsbury, Gallery & Multi-Room reference datasets
-├── tests/                        # Pytest verification & analytical toy benchmark suite (20/20)
+├── tests/                        # Pytest verification, auto-UTM & parity suite (26 Python + 16 Rust)
 ├── docs/
 │   ├── benchmarks/               # 5 Academic 3-Panel Comparison Plates (depthmapX vs. SSE)
 │   ├── RESEARCH_SPACE_SYNTAX_ENGINE.md # Deep mathematical study & forensic parity matrix
 │   └── PUBLISHING_GUIDE.md       # Release & deployment guide
-├── Cargo.toml                    # Native Rust workspace manifest
-├── pyproject.toml                # PEP 621 Python package specification (`sse-space-syntax`)
+├── .github/workflows/ci.yml      # Automated Rust + Python CI (tests, lint, mirror & version parity)
+├── CITATION.cff                  # Machine-readable CFF 1.2.0 citation metadata
+├── CONTRIBUTING.md               # Contribution & invariant enforcement guide
+├── Cargo.toml                    # Native Rust workspace manifest (v1.2.0)
+├── pyproject.toml                # PEP 621 Python package specification (v1.2.0)
 └── LICENSE                       # MIT License
 ```
 

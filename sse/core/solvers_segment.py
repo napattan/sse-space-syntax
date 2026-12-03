@@ -13,6 +13,7 @@ import csv
 import heapq
 import math
 import os
+import warnings
 from typing import List, Dict, Tuple, Any
 import numpy as np
 
@@ -555,7 +556,7 @@ def _brandes_multi_radius_dispatch(
     scale_mult: float
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     if HAS_NUMBA:
-        return _brandes_multi_radius_numba(
+        ch_a, cl_a, td_a, nc_a = _brandes_multi_radius_numba(
             row_offsets,
             target_nodes,
             w_ang,
@@ -569,20 +570,31 @@ def _brandes_multi_radius_dispatch(
             sources,
             scale_mult
         )
-    return _brandes_multi_radius_py_fast(
-        row_offsets,
-        target_nodes,
-        w_ang,
-        w_metric,
-        w_norm,
-        is_weighted,
-        radii_arr,
-        is_global_arr,
-        atype_code,
-        rtype_code,
-        sources,
-        scale_mult
-    )
+    else:
+        ch_a, cl_a, td_a, nc_a = _brandes_multi_radius_py_fast(
+            row_offsets,
+            target_nodes,
+            w_ang,
+            w_metric,
+            w_norm,
+            is_weighted,
+            radii_arr,
+            is_global_arr,
+            atype_code,
+            rtype_code,
+            sources,
+            scale_mult
+        )
+
+    N = len(row_offsets) - 1
+    if 0 < len(sources) < N:
+        unsampled = np.ones(N, dtype=np.bool_)
+        unsampled[sources] = False
+        cl_a[:, unsampled] = np.nan
+        td_a[:, unsampled] = np.nan
+        nc_a[:, unsampled] = np.nan
+
+    return ch_a, cl_a, td_a, nc_a
 
 
 @njit(parallel=True, cache=True)
@@ -1305,15 +1317,12 @@ def _tulip_directed_multi_radius_dispatch(
     )
 
     N = graph.num_nodes
-    if len(sources) < N and len(sources) > 0:
-        step = max(1, N // len(sources))
-        for u in range(N):
-            nearest_s = min((u // step) * step, N - 1)
-            if nearest_s != u:
-                for k in range(r_count):
-                    nc_s[k, u] = nc_s[k, nearest_s]
-                    td_s[k, u] = td_s[k, nearest_s]
-                    cl_s[k, u] = cl_s[k, nearest_s]
+    if 0 < len(sources) < N:
+        unsampled = np.ones(N, dtype=np.bool_)
+        unsampled[sources] = False
+        nc_s[:, unsampled] = np.nan
+        td_s[:, unsampled] = np.nan
+        cl_s[:, unsampled] = np.nan
 
     choice_all = np.zeros_like(ch_s)
     closeness_all = np.zeros_like(cl_s)
@@ -1331,7 +1340,7 @@ def _tulip_directed_multi_radius_dispatch(
 def solve_brandes_single_radius(
     graph: CSRDualGraph,
     radius_m: float,
-    max_sources: int = 2500,
+    max_sources: int = 0,
     stride: int = 1,
     analysis_type: str = "angular",
     radius_type: str = "metric",
@@ -1374,13 +1383,23 @@ def solve_brandes_single_radius(
         w_norm = w_node
         is_weighted = False
 
-    if N <= max_sources:
-        sources = np.arange(0, N, stride, dtype=np.int64)
-        scale_mult = float(stride)
+    safe_stride = max(1, int(stride))
+    if max_sources <= 0 or N <= max_sources:
+        sources = np.arange(0, N, safe_stride, dtype=np.int64)
+        scale_mult = float(N) / float(len(sources)) if 0 < len(sources) < N else 1.0
     else:
         step = max(1, N // max_sources)
         sources = np.arange(0, N, step, dtype=np.int64)
-        scale_mult = float(step)
+        scale_mult = float(N) / float(len(sources))
+
+    if 0 < len(sources) < N:
+        warnings.warn(
+            f"Approximate strided sampling active ({len(sources):,}/{N:,} sources; "
+            f"max_sources={max_sources}, stride={safe_stride}). Unsampled closeness/depth/"
+            "node_count values are set to NaN; pass max_sources=0, stride=1 for exact all-pairs.",
+            UserWarning,
+            stacklevel=2,
+        )
 
     radii_arr = np.array([float(radius_m)], dtype=np.float64)
     is_global_arr = np.array([is_global], dtype=np.bool_)
@@ -1422,7 +1441,7 @@ def solve_brandes_single_radius(
 def solve_angular_segment_analysis(
     graph: CSRDualGraph,
     metric_radii: List[float] = [400.0, 800.0, 2000.0, 5000.0, float('inf')],
-    max_sources_per_radius: int = 2500,
+    max_sources_per_radius: int = 0,
     progress_callback=None,
     include_normalized: bool = False,
     analysis_type: str = "angular",
@@ -1474,13 +1493,21 @@ def solve_angular_segment_analysis(
         w_norm = w_node
         is_weighted = False
 
-    if N <= max_sources_per_radius:
+    if max_sources_per_radius <= 0 or N <= max_sources_per_radius:
         sources = np.arange(0, N, 1, dtype=np.int64)
         scale_mult = 1.0
     else:
         step = max(1, N // max_sources_per_radius)
         sources = np.arange(0, N, step, dtype=np.int64)
-        scale_mult = float(step)
+        scale_mult = float(N) / float(len(sources))
+        if 0 < len(sources) < N:
+            warnings.warn(
+                f"Approximate strided sampling active ({len(sources):,}/{N:,} sources; "
+                f"max_sources_per_radius={max_sources_per_radius}). Unsampled closeness/depth/"
+                "node_count values are set to NaN; pass max_sources_per_radius=0 for exact all-pairs.",
+                UserWarning,
+                stacklevel=2,
+            )
 
     radii_arr = np.array([float(r) for r in metric_radii], dtype=np.float64)
     is_global_arr = np.array([(math.isinf(r) or r >= 1e8) for r in metric_radii], dtype=np.bool_)
@@ -1547,22 +1574,28 @@ def solve_angular_segment_analysis(
         results[f"integration_{r_label}"] = closeness if is_tulip_mode else np.round(closeness, 4)
         results[f"total_depth_{r_label}"] = total_depth if is_tulip_mode else np.round(total_depth, 2)
         results[f"mean_depth_{r_label}"] = np.round(mean_depth, 4)
-        results[f"node_count_{r_label}"] = node_count.astype(np.int32)
+        results[f"node_count_{r_label}"] = (
+            node_count.astype(np.float64)
+            if np.isnan(node_count).any()
+            else node_count.astype(np.int32)
+        )
         results[f"nach_{r_label}"] = np.round(nach, 4)
         results[f"nain_{r_label}"] = np.round(nain, 4)
 
         if include_normalized:
-            max_c = float(np.max(safe_choice, initial=0.0))
+            finite_c = safe_choice[np.isfinite(safe_choice)]
+            max_c = float(np.max(finite_c)) if finite_c.size > 0 else 0.0
             nach_norm = (
                 np.log(safe_choice + 1.0) / np.log(max_c + 1.0)
-                if max_c > 0.0 else np.zeros_like(safe_choice)
+                if max_c > 0.0 else np.where(np.isfinite(safe_choice), 0.0, np.nan)
             )
             results[f"nach_norm_{r_label}"] = np.round(nach_norm, 4)
 
-            max_i = float(np.max(closeness, initial=0.0))
+            finite_i = closeness[np.isfinite(closeness)]
+            max_i = float(np.max(finite_i)) if finite_i.size > 0 else 0.0
             nain_norm = (
                 np.log(np.maximum(closeness, 0.0) + 1.0) / np.log(max_i + 1.0)
-                if max_i > 0.0 else np.zeros_like(closeness)
+                if max_i > 0.0 else np.where(np.isfinite(closeness), 0.0, np.nan)
             )
             results[f"nain_norm_{r_label}"] = np.round(nain_norm, 4)
 

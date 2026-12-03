@@ -73,7 +73,10 @@ fn export_segments_by_ext(
 
 fn run_self_test_suite() -> Result<(), String> {
     println!("================================================================================");
-    println!("  SSE — Space Syntax Engine v1.1.0 | Native Rust Mathematical Parity & Benchmark");
+    println!(
+        "  SSE — Space Syntax Engine v{} | Native Rust Mathematical Parity & Benchmark",
+        env!("CARGO_PKG_VERSION")
+    );
     println!("================================================================================\n");
 
     println!(
@@ -100,7 +103,7 @@ fn run_self_test_suite() -> Result<(), String> {
         weight_mode: WeightMode::Unweighted,
         tulip_bins: 0,
         include_normalized: true,
-        max_sources_per_radius: 5000,
+        max_sources_per_radius: 0,
     };
     let res_a = solve_angular_segment_analysis(&graph_a, &cfg_a);
     let ch_a = &res_a.attributes["Choice_Rn"];
@@ -361,7 +364,10 @@ fn run_self_test_suite() -> Result<(), String> {
 }
 
 fn print_usage() {
-    println!("SSE — Space Syntax Engine CLI (`sse-cli` v1.1.0)");
+    println!(
+        "SSE — Space Syntax Engine CLI (`sse-cli` v{})",
+        env!("CARGO_PKG_VERSION")
+    );
     println!("Usage:");
     println!("  sse-cli --self-test | benchmark");
     println!("  sse-cli asa <input_file> --output <out.geojson|out.csv|out.dxf|out.mif> [--radii 400,800,2000,n] [--clean]");

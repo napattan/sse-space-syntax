@@ -1,5 +1,5 @@
 //! `sse-mcp` — Model Context Protocol (`MCP` JSON-RPC 2.0 `stdio`) Server & Live GUI Bridge
-//! for **SSE — Space Syntax Engine (`v1.1.0`)**.
+//! for **SSE — Space Syntax Engine**.
 //!
 //! Exposes 9 Space Syntax tools over dual-mode MCP `stdio` (supporting both newline-delimited
 //! JSON-RPC and `Content-Length: N\r\n\r\n` framed JSON-RPC) plus a live TCP control bridge to
@@ -50,7 +50,7 @@ use std::time::Duration;
 
 const GUI_BRIDGE_ADDR: &str = "127.0.0.1:9884";
 const SERVER_NAME: &str = "sse-space-syntax";
-const SERVER_VERSION: &str = "1.1.0";
+const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_PROTOCOL_VERSION: &str = "2024-11-05";
 
 /// Sends a single JSON command line `{"action": ..., "params": ...}\n` to `sse-desktop.exe`
@@ -406,7 +406,7 @@ fn tool_sse_status() -> Result<Value, String> {
             weight_mode: WeightMode::Unweighted,
             tulip_bins: 0,
             include_normalized: true,
-            max_sources_per_radius: 5000,
+            max_sources_per_radius: 0,
         },
     );
     let ch = asa.attributes.get("Choice_Rn").cloned().unwrap_or_default();

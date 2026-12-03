@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust:
+    name: Rust CSR Core, CLI & MCP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Check formatting (advisory)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+      - name: Check core, CLI & MCP build cleanly
+        run: cargo check --lib --bin sse-cli --bin sse-mcp
+      - name: Clippy lint (core, CLI, MCP — advisory)
+        continue-on-error: true
+        run: cargo clippy --lib --bin sse-cli --bin sse-mcp -- -D warnings
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+      - name: Run 9-suite mathematical parity benchmark
+        run: cargo run --release --bin sse-cli -- benchmark
+
+  python:
+    name: Python ${{ matrix.python-version }} Tests, Lint & Parity
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" pillow
+      - name: Run Flake8 lint
+        run: flake8 sse tests scripts
+      - name: Run pytest suite (includes core/QGIS mirror & version parity)
+        run: pytest -v tests/
+      - name: Verify no tracked binary or release archive debris
+        run: |
+          TRACKED=$(git ls-files "*.exe" "*.dll" "*.so" "*.dylib" "standalone/*.zip")
+          if [ -n "$TRACKED" ]; then
+            echo "Unexpected tracked binaries/archives: $TRACKED"
+            exit 1
+          fi

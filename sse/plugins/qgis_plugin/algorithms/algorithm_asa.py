@@ -82,6 +82,7 @@ class SSEASAAlgorithm(QgsProcessingAlgorithm):
     PRUNE_STUBS = "PRUNE_STUBS"
     SNAP_TOLERANCE = "SNAP_TOLERANCE"
     DUAL_CARRIAGEWAY = "DUAL_CARRIAGEWAY"
+    MAX_SOURCES = "MAX_SOURCES"
     NORMALIZE_OUTPUT = "NORMALIZE_OUTPUT"
     EXPORT_TABLE = "EXPORT_TABLE"
     APPLY_SYMBOLOGY = "APPLY_SYMBOLOGY"
@@ -276,6 +277,15 @@ class SSEASAAlgorithm(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
+            QgsProcessingParameterNumber(
+                self.MAX_SOURCES,
+                "Max Source Samples (0 = Exact All-Pairs — Recommended)",
+                type=QgsProcessingParameterNumber.Type.Integer,
+                defaultValue=0,
+                minValue=0
+            )
+        )
+        self.addParameter(
             QgsProcessingParameterBoolean(
                 self.NORMALIZE_OUTPUT,
                 "Include Universal Normalized [0-1] Scores (nach_norm_*, nain_norm_*)",
@@ -390,6 +400,9 @@ class SSEASAAlgorithm(QgsProcessingAlgorithm):
         )
         add_rungs = self.parameterAsBoolean(
             parameters, self.DUAL_CARRIAGEWAY, context
+        )
+        max_sources = self.parameterAsInt(
+            parameters, self.MAX_SOURCES, context
         )
         include_norm = self.parameterAsBoolean(
             parameters, self.NORMALIZE_OUTPUT, context
@@ -580,6 +593,7 @@ class SSEASAAlgorithm(QgsProcessingAlgorithm):
         asa_results = solve_angular_segment_analysis(
             graph,
             metric_radii=radii_list,
+            max_sources_per_radius=max_sources,
             progress_callback=solver_callback,
             include_normalized=include_norm,
             analysis_type=analysis_type_str,

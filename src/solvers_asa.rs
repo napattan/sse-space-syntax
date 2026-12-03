@@ -196,7 +196,13 @@ fn solve_asa_tulip_directed(
         ((0..n).collect(), 1.0)
     } else {
         let step = (n / max_sources).max(1);
-        ((0..n).step_by(step).collect(), step as f64)
+        let sampled: Vec<usize> = (0..n).step_by(step).collect();
+        let mult = if sampled.is_empty() {
+            1.0
+        } else {
+            (n as f64) / (sampled.len() as f64)
+        };
+        (sampled, mult)
     };
 
     let num_sources = sources.len();
@@ -600,17 +606,23 @@ fn solve_asa_tulip_directed(
     }
 
     if num_sources < n && !sources.is_empty() {
-        let step = (n / max_sources).max(1);
+        eprintln!(
+            "[SSE WARNING] Approximate strided sampling active ({num_sources}/{n} sources); \
+             unsampled closeness/depth/node_count values are marked NaN (set max_sources_per_radius=0 for exact all-pairs)."
+        );
+        let mut sampled_mask = vec![false; n];
+        for &s in &sources {
+            sampled_mask[s] = true;
+        }
         for u in 0..n {
-            let nearest_s = ((u / step) * step).min(n - 1);
-            if nearest_s != u {
+            if !sampled_mask[u] {
                 for k in 0..r_count {
-                    nc_all[k][u] = nc_all[k][nearest_s];
-                    td_unw_all[k][u] = td_unw_all[k][nearest_s];
-                    td_wgt_all[k][u] = td_wgt_all[k][nearest_s];
-                    tot_w_all[k][u] = tot_w_all[k][nearest_s];
-                    integ_unw_all[k][u] = integ_unw_all[k][nearest_s];
-                    integ_wgt_all[k][u] = integ_wgt_all[k][nearest_s];
+                    nc_all[k][u] = f64::NAN;
+                    td_unw_all[k][u] = f64::NAN;
+                    td_wgt_all[k][u] = f64::NAN;
+                    tot_w_all[k][u] = f64::NAN;
+                    integ_unw_all[k][u] = f64::NAN;
+                    integ_wgt_all[k][u] = f64::NAN;
                 }
             }
         }
@@ -644,6 +656,15 @@ fn solve_asa_tulip_directed(
         let mut nain = vec![0.0f64; n];
 
         for i in 0..n {
+            if !td_primary[i].is_finite()
+                || !node_count[i].is_finite()
+                || !td_unw_all[k][i].is_finite()
+            {
+                mean_depth[i] = f64::NAN;
+                nach[i] = f64::NAN;
+                nain[i] = f64::NAN;
+                continue;
+            }
             let safe_c = choice_primary[i].max(0.0);
             let safe_td = td_primary[i].max(0.0);
             let safe_nc = node_count[i].max(1.0);
@@ -653,20 +674,42 @@ fn solve_asa_tulip_directed(
         }
 
         if config.include_normalized {
-            let max_c = choice_primary.iter().copied().fold(0.0f64, f64::max);
-            let max_i = closeness_primary.iter().copied().fold(0.0f64, f64::max);
+            let max_c = choice_primary
+                .iter()
+                .copied()
+                .filter(|v| v.is_finite())
+                .fold(0.0f64, f64::max);
+            let max_i = closeness_primary
+                .iter()
+                .copied()
+                .filter(|v| v.is_finite())
+                .fold(0.0f64, f64::max);
             let mut nach_norm = vec![0.0f64; n];
             let mut nain_norm = vec![0.0f64; n];
             if max_c > 0.0 {
                 let denom_c = (max_c + 1.0).ln();
                 for i in 0..n {
-                    nach_norm[i] = (choice_primary[i].max(0.0) + 1.0).ln() / denom_c;
+                    nach_norm[i] = if choice_primary[i].is_finite() {
+                        (choice_primary[i].max(0.0) + 1.0).ln() / denom_c
+                    } else {
+                        f64::NAN
+                    };
                 }
             }
             if max_i > 0.0 {
                 let denom_i = (max_i + 1.0).ln();
                 for i in 0..n {
-                    nain_norm[i] = (closeness_primary[i].max(0.0) + 1.0).ln() / denom_i;
+                    nain_norm[i] = if closeness_primary[i].is_finite() {
+                        (closeness_primary[i].max(0.0) + 1.0).ln() / denom_i
+                    } else {
+                        f64::NAN
+                    };
+                }
+            } else {
+                for i in 0..n {
+                    if !closeness_primary[i].is_finite() {
+                        nain_norm[i] = f64::NAN;
+                    }
                 }
             }
             attributes.insert(format!("NACH_Norm_{}", r_label), nach_norm);
@@ -816,7 +859,13 @@ pub fn solve_angular_segment_analysis(graph: &CSRDualGraph, config: &AsaConfig) 
         ((0..n).collect(), 1.0)
     } else {
         let step = (n / max_sources).max(1);
-        ((0..n).step_by(step).collect(), step as f64)
+        let sampled: Vec<usize> = (0..n).step_by(step).collect();
+        let mult = if sampled.is_empty() {
+            1.0
+        } else {
+            (n as f64) / (sampled.len() as f64)
+        };
+        (sampled, mult)
     };
 
     let r_count = config.radii.len();
@@ -1070,17 +1119,22 @@ pub fn solve_angular_segment_analysis(graph: &CSRDualGraph, config: &AsaConfig) 
         }
     }
 
-    // If strided sampling was used, fill un-sampled closeness/TD/NC from nearest sampled index
+    // If strided sampling was used, mark un-sampled closeness/TD/NC honestly as NaN
     if num_sources < n && !sources.is_empty() {
-        let step = (n / max_sources).max(1);
+        eprintln!(
+            "[SSE WARNING] Approximate strided sampling active ({num_sources}/{n} sources); \
+             unsampled closeness/depth/node_count values are marked NaN (set max_sources_per_radius=0 for exact all-pairs)."
+        );
+        let mut sampled_mask = vec![false; n];
+        for &s in &sources {
+            sampled_mask[s] = true;
+        }
         for u in 0..n {
-            let nearest_s = (u / step) * step;
-            let src_u = nearest_s.min(n - 1);
-            if src_u != u {
+            if !sampled_mask[u] {
                 for r_idx in 0..r_count {
-                    closeness_all[r_idx][u] = closeness_all[r_idx][src_u];
-                    total_depth_all[r_idx][u] = total_depth_all[r_idx][src_u];
-                    node_count_all[r_idx][u] = node_count_all[r_idx][src_u];
+                    closeness_all[r_idx][u] = f64::NAN;
+                    total_depth_all[r_idx][u] = f64::NAN;
+                    node_count_all[r_idx][u] = f64::NAN;
                 }
             }
         }
@@ -1101,6 +1155,12 @@ pub fn solve_angular_segment_analysis(graph: &CSRDualGraph, config: &AsaConfig) 
         let mut nain = vec![0.0f64; n];
 
         for i in 0..n {
+            if !total_depth[i].is_finite() || !node_count[i].is_finite() {
+                mean_depth[i] = f64::NAN;
+                nach[i] = f64::NAN;
+                nain[i] = f64::NAN;
+                continue;
+            }
             let safe_c = choice[i].max(0.0);
             let safe_td = total_depth[i].max(0.0);
             let safe_nc = node_count[i].max(1.0);
@@ -1110,20 +1170,42 @@ pub fn solve_angular_segment_analysis(graph: &CSRDualGraph, config: &AsaConfig) 
         }
 
         if config.include_normalized {
-            let max_c = choice.iter().copied().fold(0.0f64, f64::max);
-            let max_i = closeness.iter().copied().fold(0.0f64, f64::max);
+            let max_c = choice
+                .iter()
+                .copied()
+                .filter(|v| v.is_finite())
+                .fold(0.0f64, f64::max);
+            let max_i = closeness
+                .iter()
+                .copied()
+                .filter(|v| v.is_finite())
+                .fold(0.0f64, f64::max);
             let mut nach_norm = vec![0.0f64; n];
             let mut nain_norm = vec![0.0f64; n];
             if max_c > 0.0 {
                 let denom_c = (max_c + 1.0).ln();
                 for i in 0..n {
-                    nach_norm[i] = (choice[i].max(0.0) + 1.0).ln() / denom_c;
+                    nach_norm[i] = if choice[i].is_finite() {
+                        (choice[i].max(0.0) + 1.0).ln() / denom_c
+                    } else {
+                        f64::NAN
+                    };
                 }
             }
             if max_i > 0.0 {
                 let denom_i = (max_i + 1.0).ln();
                 for i in 0..n {
-                    nain_norm[i] = (closeness[i].max(0.0) + 1.0).ln() / denom_i;
+                    nain_norm[i] = if closeness[i].is_finite() {
+                        (closeness[i].max(0.0) + 1.0).ln() / denom_i
+                    } else {
+                        f64::NAN
+                    };
+                }
+            } else {
+                for i in 0..n {
+                    if !closeness[i].is_finite() {
+                        nain_norm[i] = f64::NAN;
+                    }
                 }
             }
             attributes.insert(format!("NACH_Norm_{}", r_label), nach_norm);
@@ -1376,7 +1458,7 @@ mod tests {
             weight_mode: WeightMode::Unweighted,
             tulip_bins: 0,
             include_normalized: true,
-            max_sources_per_radius: 5000,
+            max_sources_per_radius: 0,
         };
         let res = solve_angular_segment_analysis(&graph, &cfg);
         let choice_rn = &res.attributes["Choice_Rn"];
@@ -1389,5 +1471,50 @@ mod tests {
         assert!((md_rn[1] - 100.0).abs() < 1e-6);
         assert!((md_rn[0] - 150.0).abs() < 1e-6);
         assert!((md_rn[2] - 150.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_opt_in_max_sources_marks_unsampled_nan() {
+        // 10-segment collinear chain with opt-in max_sources_per_radius=3 (step=3 -> sampled: 0, 3, 6, 9)
+        let lines: Vec<Polyline> = (0..10)
+            .map(|i| {
+                Polyline::new(vec![
+                    Point2D::new((i * 100) as f64, 0.0),
+                    Point2D::new(((i + 1) * 100) as f64, 0.0),
+                ])
+            })
+            .collect();
+
+        for tulip_bins in [1024usize, 0usize] {
+            let (graph, _) = CSRDualGraph::from_polylines(&lines, tulip_bins, 0.0001);
+            let cfg = AsaConfig {
+                radii: vec![f64::INFINITY],
+                analysis_type: AnalysisType::Angular,
+                radius_type: RadiusType::Metric,
+                weight_mode: WeightMode::Unweighted,
+                tulip_bins,
+                include_normalized: true,
+                max_sources_per_radius: 3,
+            };
+            let res = solve_angular_segment_analysis(&graph, &cfg);
+            let td = &res.attributes["Total_Depth_Rn"];
+            let nc = &res.attributes["Node_Count_Rn"];
+            let nain = &res.attributes["NAIN_Rn"];
+            let nain_norm = &res.attributes["NAIN_Norm_Rn"];
+
+            for i in 0..10 {
+                if i % 3 == 0 {
+                    assert!(td[i].is_finite(), "sampled node {i} TD must be finite");
+                    assert!(nc[i].is_finite(), "sampled node {i} NC must be finite");
+                    assert!(nain[i].is_finite(), "sampled node {i} NAIN must be finite");
+                    assert!(nain_norm[i].is_finite(), "sampled node {i} NAIN_Norm must be finite");
+                } else {
+                    assert!(td[i].is_nan(), "unsampled node {i} TD must be NaN (no index copy)");
+                    assert!(nc[i].is_nan(), "unsampled node {i} NC must be NaN (no index copy)");
+                    assert!(nain[i].is_nan(), "unsampled node {i} NAIN must be NaN");
+                    assert!(nain_norm[i].is_nan(), "unsampled node {i} NAIN_Norm must be NaN");
+                }
+            }
+        }
     }
 }

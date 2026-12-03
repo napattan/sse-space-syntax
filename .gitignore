@@ -47,7 +47,8 @@ test_output/
 
 # Rust / Cargo & Build Artifacts
 /target/
-/*.exe
+*.exe
+standalone/*.zip
 *.old
 *.pdb
 .pytest_cache/

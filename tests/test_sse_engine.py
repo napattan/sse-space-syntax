@@ -481,3 +481,247 @@ def test_qgis_portal_bandit_and_qt6_scoped_enums_guard():
                     assert (node.value.id, node.attr) not in forbidden_unscoped, (
                         f"Unscoped Qt6 enum {node.value.id}.{node.attr} in {py_file}:{node.lineno}"
                     )
+
+
+def test_exact_default_permutation_invariance_n3000():
+    """Verify default max_sources_per_radius=0 is exact and permutation-invariant for N > 2500."""
+    from shapely.geometry import LineString
+    from sse.core.graph import CSRDualGraph
+    from sse.core.solvers_segment import solve_angular_segment_analysis
+
+    # Build a 40x39 planar orthogonal grid (N = 3,081 > 2,500) with 50m blocks
+    nx_nodes, ny_nodes = 40, 39
+    spacing = 50.0
+    segs = []
+    for y in range(ny_nodes):
+        for x in range(nx_nodes - 1):
+            segs.append(LineString([(x * spacing, y * spacing), ((x + 1) * spacing, y * spacing)]))
+    for x in range(nx_nodes):
+        for y in range(ny_nodes - 1):
+            segs.append(LineString([(x * spacing, y * spacing), (x * spacing, (y + 1) * spacing)]))
+
+    assert len(segs) > 2500
+    n_segs = len(segs)
+
+    rng = np.random.default_rng(42)
+    perm = rng.permutation(n_segs)
+    segs_perm = [segs[i] for i in perm]
+
+    g_orig, _ = CSRDualGraph.from_segments(segs, tulip_bins=1024)
+    g_perm, _ = CSRDualGraph.from_segments(segs_perm, tulip_bins=1024)
+
+    res_orig = solve_angular_segment_analysis(g_orig, metric_radii=[120.0], include_normalized=True)
+    res_perm = solve_angular_segment_analysis(g_perm, metric_radii=[120.0], include_normalized=True)
+
+    inv_perm = np.empty(n_segs, dtype=np.int64)
+    inv_perm[perm] = np.arange(n_segs, dtype=np.int64)
+
+    for key in ("choice_r120", "total_depth_r120", "node_count_r120", "nach_r120", "nain_r120"):
+        arr_orig = np.asarray(res_orig[key], dtype=np.float64)
+        arr_aligned = np.asarray(res_perm[key], dtype=np.float64)[inv_perm]
+        assert np.all(np.isfinite(arr_orig)), f"Exact mode emitted non-finite values in {key}"
+        max_diff = float(np.max(np.abs(arr_orig - arr_aligned)))
+        assert max_diff <= 1e-12, f"Permutation drift in {key}: max|Δ|={max_diff}"
+
+
+def test_opt_in_max_sources_warning_and_unsampled_nan():
+    """Verify max_sources=0 never raises ZeroDivisionError and opt-in sampling emits UserWarning + NaN."""
+    import pytest
+    from shapely.geometry import LineString
+    from sse.core.graph import CSRDualGraph
+    from sse.core.solvers_segment import solve_angular_segment_analysis, solve_brandes_single_radius
+
+    segs = [LineString([(i * 100.0, 0.0), ((i + 1) * 100.0, 0.0)]) for i in range(15)]
+
+    for tb in (1024, 0):
+        g, _ = CSRDualGraph.from_segments(segs, tulip_bins=tb)
+
+        # Explicit max_sources=0 must work cleanly (no ZeroDivisionError)
+        ch0, cl0, td0, nc0 = solve_brandes_single_radius(g, radius_m=float("inf"), max_sources=0)
+        assert len(ch0) == 15 and np.all(np.isfinite(td0))
+
+        # Opt-in max_sources_per_radius=4 -> step = 15 // 4 = 3 -> sampled: 0, 3, 6, 9, 12
+        with pytest.warns(UserWarning, match="Approximate strided sampling active"):
+            res = solve_angular_segment_analysis(
+                g, metric_radii=[float("inf")], max_sources_per_radius=4, include_normalized=True
+            )
+        sampled = {0, 3, 6, 9, 12}
+        for i in range(15):
+            if i in sampled:
+                assert np.isfinite(res["total_depth_rn"][i])
+                assert np.isfinite(res["node_count_rn"][i])
+                assert np.isfinite(res["nain_rn"][i])
+                assert np.isfinite(res["nain_norm_rn"][i])
+            else:
+                assert np.isnan(res["total_depth_rn"][i])
+                assert np.isnan(res["integration_rn"][i])
+                assert np.isnan(res["node_count_rn"][i])
+                assert np.isnan(res["nain_rn"][i])
+                assert np.isnan(res["nain_norm_rn"][i])
+
+        with pytest.warns(UserWarning, match="Approximate strided sampling active"):
+            _, cl_s, td_s, nc_s = solve_brandes_single_radius(g, radius_m=float("inf"), max_sources=4)
+        for i in range(15):
+            if i not in sampled:
+                assert np.isnan(cl_s[i]) and np.isnan(td_s[i]) and np.isnan(nc_s[i])
+
+
+def test_cli_auto_utm_global_and_local_planar(tmp_path):
+    """Verify sse/cli.py resolves London (32630), Sydney (32756), and retains local planar meters."""
+    import argparse
+    import json
+    from shapely.geometry import LineString
+    from sse.cli import cmd_solve, resolve_cli_metric_crs
+    from sse.io_handlers.geojson_io import write_geojson
+
+    # 1. London (Western Hemisphere near prime meridian -> EPSG:32630)
+    london_lines = [
+        LineString([(-0.1280, 51.5070), (-0.1260, 51.5070)]),
+        LineString([(-0.1260, 51.5070), (-0.1240, 51.5070)]),
+        LineString([(-0.1260, 51.5060), (-0.1260, 51.5080)]),
+    ]
+    _, metric_ldn, reproj_ldn, _ = resolve_cli_metric_crs(london_lines, None)
+    assert reproj_ldn is True
+    assert metric_ldn == "EPSG:32630"
+
+    # 2. Sydney (Southern Hemisphere -> EPSG:32756)
+    sydney_lines = [
+        LineString([(151.2080, -33.8690), (151.2100, -33.8690)]),
+        LineString([(151.2100, -33.8690), (151.2120, -33.8690)]),
+    ]
+    _, metric_syd, reproj_syd, _ = resolve_cli_metric_crs(sydney_lines, None)
+    assert reproj_syd is True
+    assert metric_syd == "EPSG:32756"
+
+    # 3. Local planar meters (0..300m) must NOT be warped to Bangkok EPSG:32647
+    local_lines = [
+        LineString([(0.0, 0.0), (100.0, 0.0)]),
+        LineString([(100.0, 0.0), (200.0, 0.0)]),
+        LineString([(200.0, 0.0), (300.0, 0.0)]),
+    ]
+    _, metric_loc, reproj_loc, _ = resolve_cli_metric_crs(local_lines, None)
+    assert reproj_loc is False
+    assert metric_loc is None
+
+    # End-to-end CLI solve on London WGS84 GeoJSON
+    in_ldn = str(tmp_path / "london.geojson")
+    out_ldn = str(tmp_path / "london_solved.geojson")
+    write_geojson(
+        [{"geometry": g, "properties": {"id": i}} for i, g in enumerate(london_lines)],
+        in_ldn,
+        crs_name="urn:ogc:def:crs:OGC:1.3:CRS84",
+    )
+    cmd_solve(
+        argparse.Namespace(
+            input=in_ldn,
+            output=out_ldn,
+            radii="400",
+            include_global=True,
+            source_crs=None,
+            tulip_bins=1024,
+            max_sources=0,
+        )
+    )
+    with open(out_ldn, "r", encoding="utf-8") as f:
+        solved_ldn = json.load(f)
+    assert len(solved_ldn["features"]) == 4
+    # Each split London street segment is ~110-140 m, verifying true UTM Zone 30N projection
+    lengths = [ft["properties"]["length_m"] for ft in solved_ldn["features"]]
+    assert all(80.0 <= lm <= 200.0 for lm in lengths), f"Unexpected London lengths: {lengths}"
+
+
+def test_anti_self_scatter_guard(tmp_path):
+    """Verify generate_comparison_plates.py rejects identical arrays and identical CSV paths."""
+    import importlib.util
+    import pathlib
+    import pytest
+    from PIL import Image, ImageDraw
+
+    script_path = (
+        pathlib.Path(__file__).resolve().parent.parent / "scripts" / "generate_comparison_plates.py"
+    )
+    spec = importlib.util.spec_from_file_location("generate_comparison_plates", script_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    img = Image.new("RGB", (640, 620), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    vals = np.array([0.1, 0.5, 0.9, 1.0], dtype=np.float64)
+
+    with pytest.raises(ValueError, match="Self-scatter prohibited"):
+        mod.draw_academic_scatter_panel(img, draw, (10, 10, 620, 610), vals, vals, "test", "X", "Y")
+
+    with pytest.raises(ValueError, match="Self-scatter prohibited"):
+        mod.draw_academic_scatter_panel(img, draw, (10, 10, 620, 610), vals, vals[:], "test", "X", "Y")
+
+    same_csv = str(tmp_path / "same.csv")
+    pathlib.Path(same_csv).write_text("NACH_Norm_R2000m\n0.5\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Self-comparison prohibited"):
+        mod.generate_figure_4_bangkok_citywide(py_csv_path=same_csv, rust_csv_path=same_csv)
+
+
+def test_core_qgis_plugin_mirror_sha256_parity():
+    """Verify all 9 shared Python core modules are byte-identical between sse/core and QGIS plugin."""
+    import hashlib
+    import pathlib
+
+    repo_root = pathlib.Path(__file__).resolve().parent.parent
+    core_dir = repo_root / "sse" / "core"
+    plugin_core_dir = repo_root / "sse" / "plugins" / "qgis_plugin" / "core"
+    mirrored = (
+        "cleaner.py",
+        "graph.py",
+        "osm_downloader.py",
+        "projection.py",
+        "solvers_axial.py",
+        "solvers_natural_roads.py",
+        "solvers_segment.py",
+        "topology.py",
+        "utils.py",
+    )
+    for name in mirrored:
+        h_core = hashlib.sha256((core_dir / name).read_bytes()).hexdigest()
+        h_plugin = hashlib.sha256((plugin_core_dir / name).read_bytes()).hexdigest()
+        assert h_core == h_plugin, f"Core <-> QGIS mirror drift detected in {name}"
+
+
+def test_cross_manifest_version_sync_and_research_doc_accuracy():
+    """Verify unified SemVer across Cargo/pyproject/__init__/metadata/CITATION and D_5 accuracy."""
+    import configparser
+    import pathlib
+    import re
+    import sse
+
+    repo_root = pathlib.Path(__file__).resolve().parent.parent
+
+    cargo_txt = (repo_root / "Cargo.toml").read_text(encoding="utf-8")
+    cargo_ver = re.search(r'(?m)^version\s*=\s*"([^"]+)"', cargo_txt).group(1)
+
+    pyproj_txt = (repo_root / "pyproject.toml").read_text(encoding="utf-8")
+    pyproj_ver = re.search(r'(?m)^version\s*=\s*"([^"]+)"', pyproj_txt).group(1)
+
+    meta_cfg = configparser.ConfigParser()
+    meta_cfg.read(repo_root / "sse" / "plugins" / "qgis_plugin" / "metadata.txt", encoding="utf-8")
+    meta_ver = meta_cfg["general"]["version"].strip()
+
+    cff_txt = (repo_root / "CITATION.cff").read_text(encoding="utf-8")
+    cff_ver = re.search(r'(?m)^version:\s*"?([^"\r\n]+)"?', cff_txt).group(1).strip()
+    for req_key in ("cff-version:", "message:", "title:", "authors:"):
+        assert req_key in cff_txt, f"Missing required CFF key {req_key}"
+
+    versions = {
+        "Cargo.toml": cargo_ver,
+        "pyproject.toml": pyproj_ver,
+        "sse/__init__.py": sse.__version__,
+        "metadata.txt": meta_ver,
+        "CITATION.cff": cff_ver,
+    }
+    assert len(set(versions.values())) == 1, f"Cross-manifest version drift: {versions}"
+
+    research_txt = (repo_root / "docs" / "RESEARCH_SPACE_SYNTAX_ENGINE.md").read_text(encoding="utf-8")
+    readme_txt = (repo_root / "README.md").read_text(encoding="utf-8")
+    assert "0.35199368" in research_txt
+    assert "0.35221602" not in research_txt
+    assert "test_osse_engine.py" not in research_txt
+    assert "0.99999994" in research_txt and "0.000050" in research_txt
+    assert "0.99999994" in readme_txt and "0.000050" in readme_txt

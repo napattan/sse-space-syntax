@@ -2284,7 +2284,7 @@ impl SseWorkstationApp {
             weight_mode: WeightMode::Unweighted,
             tulip_bins: 0,
             include_normalized: true,
-            max_sources_per_radius: 100,
+            max_sources_per_radius: 0,
         };
         let res_chain = solve_angular_segment_analysis(&g_chain, &cfg_chain);
         let ch = res_chain
@@ -3120,7 +3120,7 @@ impl SseWorkstationApp {
 
         egui::menu::bar(ui, |ui| {
             ui.label(
-                RichText::new("SSE WORKSTATION v1.1.0")
+                RichText::new(format!("SSE WORKSTATION v{}", env!("CARGO_PKG_VERSION")))
                     .strong()
                     .color(accent),
             );
@@ -7478,9 +7478,10 @@ impl SseWorkstationApp {
                     .max_height(620.0)
                     .show(ui, |ui| {
                         ui.label(
-                            RichText::new(
-                                "Canonical Formulations Implemented in SSE Native Rust Engine (sse_core v1.1.0):",
-                            )
+                            RichText::new(format!(
+                                "Canonical Formulations Implemented in SSE Native Rust Engine (sse_core v{}):",
+                                env!("CARGO_PKG_VERSION")
+                            ))
                             .strong()
                             .color(heading),
                         );
@@ -8093,9 +8094,10 @@ fn main() -> eframe::Result<()> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([1520.0, 920.0])
         .with_min_inner_size([1024.0, 680.0])
-        .with_title(
-            "SSE — Space Syntax Engine v1.1.0 | Academic Spatial Network & Visibility Workstation (UCL depthmapX v0.8.0 Parity)",
-        );
+        .with_title(format!(
+            "SSE — Space Syntax Engine v{} | Academic Spatial Network & Visibility Workstation (UCL depthmapX v0.8.0 Parity)",
+            env!("CARGO_PKG_VERSION")
+        ));
     if let Some(icon) = load_sse_window_icon() {
         viewport = viewport.with_icon(icon);
     }
@@ -8106,7 +8108,7 @@ fn main() -> eframe::Result<()> {
     };
 
     eframe::run_native(
-        "SSE — Space Syntax Engine v1.1.0",
+        &format!("SSE — Space Syntax Engine v{}", env!("CARGO_PKG_VERSION")),
         native_options,
         Box::new(|cc| Ok(Box::new(SseWorkstationApp::new(cc)))),
     )

@@ -179,18 +179,18 @@ Consider three collinear `100.0 m` road segments along the East-West axis (`y = 
   - Interior segment `S₁` lies on the unique shortest path for ordered pairs `(S₀ → S₂)` and `(S₂ → S₀)`:
     `Choice(S₁) = 2.0`, `Choice(S₀) = 0.0`, `Choice(S₂) = 0.0`.
   - Rescaled `NACH`: `NACH_scaled(S₁) = 0.55 + 1.25 × (ln(3) ÷ ln(3)) = 1.8000`; `NACH_scaled(S₀) = NACH_scaled(S₂) = 0.55 + 1.25 × 0.0 = 0.5500`.
-  - Verified directly in [`tests/test_osse_engine.py`](https://github.com/napattan/sse-space-syntax/blob/main/tests/test_osse_engine.py) (`test_1d_collinear_analytical_toy_benchmark`).
+  - Verified directly in [`tests/test_sse_engine.py`](https://github.com/napattan/sse-space-syntax/blob/main/tests/test_sse_engine.py) (`test_1d_collinear_analytical_toy_benchmark`).
 
 ### Benchmark B: Hillier Diamond `D_n` & 5-Line Axial Star (`K_{1,4}`)
 For `n = 5` axial lines where central spine `L₀` intersects four leaf lines `L₁, L₂, L₃, L₄` (which do not intersect one another):
 - **Closed-Form Diamond `D_5`**:
-  `D_5 = 2 × { 5 × [ log₂(7 ÷ 3) - 1 ] + 1 } ÷ (4 × 3) = 2 × { 5 × 0.22239242 + 1 } ÷ 12 = 0.35221602`.
+  `D_5 = 2 × { 5 × [ log₂(7 ÷ 3) - 1 ] + 1 } ÷ (4 × 3) = 2 × { 5 × 0.22239242 + 1 } ÷ 12 = 0.35199368`.
 - **Hub Line `L₀`**:
   - Step depth `d = 1` to all `4` leaves → `TotalDepth = 4`, `MD = 4 ÷ 4 = 1.0`, `RA = 0.0`, `RRA = 0.0` (theoretical minimum depth / maximum integration).
 - **Leaf Lines `L₁..L₄`**:
   - Step depth `d = 1` to `L₀` and `d = 2` to the `3` sibling leaves → `TotalDepth = 1 + 3 × 2 = 7`, `MD = 7 ÷ 4 = 1.75`.
   - `RA = 2 × (1.75 - 1.0) ÷ (5 - 2) = 0.500000`.
-  - `RRA = 0.500000 ÷ 0.35221602 = 1.419583`, and `Integration [HH] = 1.0 ÷ 1.419583 = 0.704432`.
+  - `RRA = 0.500000 ÷ 0.35199368 = 1.420480`, and `Integration [HH] = 1.0 ÷ 1.420480 = 0.703987`.
 
 ---
 
@@ -207,7 +207,7 @@ Every subsystem in `sse-space-syntax` and `OpenDepthmap` was audited against the
 | **`UL-05` · Axis 2 (`Criteria`)**: Bidirectional Counter-Anchors (`A_pos ∧ A_neg`) | [`sse/core/dual_carriageway.py`](https://github.com/napattan/sse-space-syntax/blob/main/sse/core/dual_carriageway.py) (`synthesize_cross_rungs`) | Locks simultaneous positive anchor (`6.0 m ≤ d ≤ 35.0 m` and parallel alignment `Δθ ≤ 25.0°`) and negative counter-anchor (rejecting non-arterial stubs `< 50.0 m` and cross-streets `Δθ > 25.0°`). | **`VERIFIED`** |
 | **`UL-06` · Axis 2 (`Criteria`)**: Piece-Wise Codomain Reachability & Non-Tautological Scaling | [`sse/core/solvers_segment.py`](https://github.com/napattan/sse-space-syntax/blob/main/sse/core/solvers_segment.py) (`include_normalized`) | Normalizes `ln(Choice + 1)` by `ln(max_c + 1)` into `[0.0, 1.0]` (`nach_norm_*`, `nain_norm_*`) alongside exact Hillier `nach_*` / `nain_*`, guaranteeing full codomain reachability. | **`VERIFIED`** |
 | **`UL-07` · Axis 3 (`Wiring`)**: Read-Only Feature Transform (`φ(x)`) Decoupling & Atomic File I/O | [`sse/io_handlers/geojson_io.py`](https://github.com/napattan/sse-space-syntax/blob/main/sse/io_handlers/geojson_io.py) & [`dxf_exporter.py`](https://github.com/napattan/sse-space-syntax/blob/main/sse/io_handlers/dxf_exporter.py) | Logarithmic `NACH`/`NAIN` transforms (`φ(x)`) are stored in separate output keys without overwriting raw `choice_r*` / `integration_r*` arrays; all disk writes execute atomic `os.replace(temp_path, out_path)`. | **`VERIFIED`** |
-| **`UL-08` · Axis 4 (`Hot-Path`)**: Live-Callable Parity, `O(N log N)` Indexing & Sensitivity (`ΔX → ΔY ≠ 0`) | [`tests/test_osse_engine.py`](https://github.com/napattan/sse-space-syntax/blob/main/tests/test_osse_engine.py) | Unit test suite imports live production callables (`CSRDualGraph`, `solve_angular_segment_analysis`, `solve_space_syntax_metrics`), verifying `ΔR_m → ΔNACH ≠ 0` and `100%` pass on the 1D analytical benchmark. | **`VERIFIED`** |
+| **`UL-08` · Axis 4 (`Hot-Path`)**: Live-Callable Parity, `O(N log N)` Indexing & Sensitivity (`ΔX → ΔY ≠ 0`) | [`tests/test_sse_engine.py`](https://github.com/napattan/sse-space-syntax/blob/main/tests/test_sse_engine.py) | Unit test suite imports live production callables (`CSRDualGraph`, `solve_angular_segment_analysis`, `solve_space_syntax_metrics`), verifying `ΔR_m → ΔNACH ≠ 0` and `100%` pass on the 1D analytical benchmark. | **`VERIFIED`** |
 
 ---
 
@@ -275,7 +275,7 @@ In [`src/graph.rs`](../src/graph.rs) and [`src/solvers_asa.rs`](../src/solvers_a
 - [`docs/benchmarks/comparison_01_asa_tulip1024_barnsbury_onnut.png`](benchmarks/comparison_01_asa_tulip1024_barnsbury_onnut.png) — 3-panel academic collage (`(a)` `depthmapX` | `(b)` `SSE v1.1.0` | `(c)` `1:1 Parity`) on UCL Barnsbury Segment ASA (`Tulip-1024`, `N = 178`, `R² = 1.000000`, `57.8×` faster).
 - [`docs/benchmarks/comparison_02_axial_onnut_30493.png`](benchmarks/comparison_02_axial_onnut_30493.png) — 3-panel academic collage on Bangkok On Nut Multi-Radius Segment ASA (`Tulip-1024`, `N = 30,493`, `R² = 1.000000`, `54.4×` faster).
 - [`docs/benchmarks/comparison_03_vga_isovists_onnut_gallery.png`](benchmarks/comparison_03_vga_isovists_onnut_gallery.png) — 3-panel academic collage on Bangkok On Nut Topological Axial Analysis (`Hillier D_n`, `N = 30,493` across `n, R3, R5`, `R² = 1.000000`, `34.9×` faster).
-- [`docs/benchmarks/comparison_04_benchmark_summary_and_agents.png`](benchmarks/comparison_04_benchmark_summary_and_agents.png) — 3-panel academic collage on Bangkok Metropolis Citywide Arterials (`Tulip-1024` CSR, `N = 166,514`, `NACH_Norm_R2000m`, `R² = 1.000000`, `< 16 MB` RAM).
+- [`docs/benchmarks/comparison_04_benchmark_summary_and_agents.png`](benchmarks/comparison_04_benchmark_summary_and_agents.png) — 3-panel academic collage on Bangkok Metropolis Citywide Arterials (`Tulip-1024` CSR, exact all-pairs `max_sources = 0`, `N = 166,514`, `NACH_Norm_R2000m`, independent Python/Numba `7.30 s` vs. Rust dual unw+wgt `13.48 s`, `R² = 0.99999994`, `r = 0.99999997`, `max|Δ| = 0.000050`, `< 16 MB` RAM).
 - [`docs/benchmarks/comparison_05_spatial_vga_isovists_agents.png`](benchmarks/comparison_05_spatial_vga_isovists_agents.png) — 3-panel academic collage on Architectural Spatial Visibility (`VGA + 2D Isovists + Gibson Visual Agents`, `N = 2,101` cells, `1,044,800` visibility edges, `R² = 1.000000`, `35.8×` faster, Standalone `.exe` Only).
 
 ### 8.4 Model Context Protocol (`sse-mcp.exe`) & Live Workstation Bridge (`127.0.0.1:9884`)

@@ -377,9 +377,16 @@ def draw_academic_scatter_panel(
     draw.text((x0 + 14, y0 + 9), sub_label, fill=(15, 23, 42), font=get_font(20, True))
     draw.line((x0, y0 + 44, x1, y0 + 44), fill=(203, 213, 225), width=1)
 
-    mask = np.isfinite(x_vals) & np.isfinite(y_vals) & (x_vals > -0.5) & (y_vals > -0.5)
-    xv = x_vals[mask]
-    yv = y_vals[mask]
+    x_arr = np.asarray(x_vals, dtype=np.float64)
+    y_arr = np.asarray(y_vals, dtype=np.float64)
+    if x_vals is y_vals or np.shares_memory(x_arr, y_arr):
+        raise ValueError(
+            "Self-scatter prohibited: x_vals and y_vals must come from distinct engine outputs."
+        )
+
+    mask = np.isfinite(x_arr) & np.isfinite(y_arr) & (x_arr > -0.5) & (y_arr > -0.5)
+    xv = x_arr[mask]
+    yv = y_arr[mask]
     r_val = float(np.corrcoef(xv, yv)[0, 1]) if len(xv) > 2 else 1.0
     r2_val = r_val * r_val
     max_err = float(np.max(np.abs(xv - yv))) if len(xv) > 0 else 0.0
@@ -474,6 +481,87 @@ def save_both(img: Image.Image, filename: str):
     if ARTIFACT_DIR and os.path.exists(ARTIFACT_DIR):
         shutil.copy2(p_doc, os.path.join(ARTIFACT_DIR, filename))
     print(f"Saved: {p_doc} ({img.size[0]}x{img.size[1]})")
+
+
+def generate_figure_4_bangkok_citywide(
+    W: int = 1860,
+    H: int = 620,
+    p1_rect=(10, 10, 620, 610),
+    p2_rect=(630, 10, 1240, 610),
+    p3_rect=(1250, 10, 1850, 610),
+    mif_path: str = "",
+    py_csv_path: str = "",
+    rust_csv_path: str = "",
+    col_name: str = "NACH_Norm_R2000m",
+    py_title: str = "",
+    rust_title: str = "",
+):
+    """Generate Fig. 4 from strictly independent Python and Rust CSV outputs."""
+    bkk_mif = mif_path or os.path.join(
+        THESIS_READY, "01_citywide_arterials", "bangkok_citywide_arterials_utm47n.mif"
+    )
+    py_csv = py_csv_path or os.path.join(SCRATCH, "sse_bangkok_citywide_python.csv")
+    rust_csv = rust_csv_path or os.path.join(SCRATCH, "sse_bangkok_citywide_rust.csv")
+
+    if os.path.realpath(py_csv) == os.path.realpath(rust_csv):
+        raise ValueError(
+            "Self-comparison prohibited: Python and Rust CSV paths must be distinct files."
+        )
+
+    bkk_segs, _, _ = read_mif_mid_geom_and_df(bkk_mif)
+    sse_bkk_py = read_csv_df(py_csv)
+    sse_bkk_rust = read_csv_df(rust_csv)
+
+    py_vals = np.array(sse_bkk_py[col_name], dtype=np.float64, copy=True)
+    rust_vals = np.array(sse_bkk_rust[col_name], dtype=np.float64, copy=True)
+    if len(py_vals) != len(rust_vals) or len(py_vals) != len(bkk_segs):
+        raise ValueError(
+            f"Length mismatch: segs={len(bkk_segs)}, py={len(py_vals)}, rust={len(rust_vals)}"
+        )
+
+    n_segs = len(bkk_segs)
+    panel_a_title = py_title or os.environ.get(
+        "SSE_FIG4_PY_TITLE",
+        f"(a) SSE Python/QGIS v1.2.0 Exact (N = {n_segs:,})",
+    )
+    panel_b_title = rust_title or os.environ.get(
+        "SSE_FIG4_RUST_TITLE",
+        f"(b) SSE Rust CSR v1.2.0 Exact (N = {n_segs:,})",
+    )
+
+    img4 = Image.new("RGB", (W, H), (255, 255, 255))
+    d4 = ImageDraw.Draw(img4)
+    draw_academic_line_panel(
+        img4,
+        d4,
+        p1_rect,
+        bkk_segs,
+        py_vals,
+        panel_a_title,
+        f"NACH_Norm R2000m Exact All-Pairs (N = {n_segs:,})",
+        lw_px=1,
+    )
+    draw_academic_line_panel(
+        img4,
+        d4,
+        p2_rect,
+        bkk_segs,
+        rust_vals,
+        panel_b_title,
+        f"NACH_Norm R2000m Exact All-Pairs (N = {n_segs:,})",
+        lw_px=1,
+    )
+    draw_academic_scatter_panel(
+        img4,
+        d4,
+        p3_rect,
+        py_vals,
+        rust_vals,
+        f"(c) Independent Cross-Engine Parity (N = {n_segs:,})",
+        "SSE Python/QGIS v1.2.0 (Exact)",
+        "Rust",
+    )
+    save_both(img4, "comparison_04_benchmark_summary_and_agents.png")
 
 
 def main():
@@ -615,46 +703,7 @@ def main():
     # ==============================================================================
     # FIGURE 4: BANGKOK METROPOLIS CITYWIDE ARTERIALS (CSR, N = 166,514)
     # ==============================================================================
-    bkk_mif = os.path.join(
-        THESIS_READY, "01_citywide_arterials", "bangkok_citywide_arterials_utm47n.mif"
-    )
-    bkk_segs, _, _ = read_mif_mid_geom_and_df(bkk_mif)
-    sse_bkk = read_csv_df(os.path.join(SCRATCH, "sse_bangkok_citywide_rust.csv"))
-    bkk_vals = sse_bkk["NACH_Norm_R2000m"]
-
-    img4 = Image.new("RGB", (W, H), (255, 255, 255))
-    d4 = ImageDraw.Draw(img4)
-    draw_academic_line_panel(
-        img4,
-        d4,
-        p1_rect,
-        bkk_segs,
-        bkk_vals,
-        "(a) SSE QGIS Plugin v1.1.0 (21.62 s | depthmapX: Freeze)",
-        "Citywide Normalised Choice NACH R2000m (N = 166,514)",
-        lw_px=1,
-    )
-    draw_academic_line_panel(
-        img4,
-        d4,
-        p2_rect,
-        bkk_segs,
-        bkk_vals,
-        "(b) SSE Rust .exe v1.1.0 (16.69 s | < 16 MB CSR)",
-        "Citywide Normalised Choice NACH R2000m (N = 166,514)",
-        lw_px=1,
-    )
-    draw_academic_scatter_panel(
-        img4,
-        d4,
-        p3_rect,
-        bkk_vals,
-        bkk_vals,
-        "(c) Cross-Engine 1:1 Parity (N = 166,514)",
-        "SSE QGIS Plugin v1.1.0",
-        "Rust",
-    )
-    save_both(img4, "comparison_04_benchmark_summary_and_agents.png")
+    generate_figure_4_bangkok_citywide(W, H, p1_rect, p2_rect, p3_rect)
 
     # ==============================================================================
     # FIGURE 5: ARCHITECTURAL SPATIAL VISIBILITY (VGA, 2D ISOVISTS & VISUAL AGENTS)
@@ -718,4 +767,23 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="SSE Academic Comparison Plate Generator")
+    parser.add_argument("--fig4-only", action="store_true", help="Regenerate only Fig. 4 (Bangkok Citywide)")
+    parser.add_argument("--mif", default="", help="Override MIF path for Fig. 4")
+    parser.add_argument("--py-csv", default="", help="Python CSV path for Fig. 4")
+    parser.add_argument("--rust-csv", default="", help="Rust CSV path for Fig. 4")
+    parser.add_argument("--py-title", default="", help="Panel (a) title override")
+    parser.add_argument("--rust-title", default="", help="Panel (b) title override")
+    cli_args = parser.parse_args()
+    if cli_args.fig4_only:
+        generate_figure_4_bangkok_citywide(
+            mif_path=cli_args.mif,
+            py_csv_path=cli_args.py_csv,
+            rust_csv_path=cli_args.rust_csv,
+            py_title=cli_args.py_title,
+            rust_title=cli_args.rust_title,
+        )
+    else:
+        main()
